@@ -27,6 +27,8 @@ Historial_Enjambre.csv
 *.keras
 *.save
 **/config.json
+*.csv
+*.xlsx
 
 # ---------- Sistema operativo ----------
 .DS_Store
