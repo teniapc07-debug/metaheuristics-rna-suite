@@ -42,9 +42,8 @@ def layout_rna():
         [sg.Text('Limite superior por variable (separados por comas)'),
          sg.Input(key='rna-LIM_SUP-', size=(30, 1))],
     ]
-    frame0 = sg.Frame('Datos Sinteticos', funcion, key='rna-FRAME-0-',
-                      font='Any 12', expand_x=True)
-
+    
+    # --- Contenido de Datos Importados ---
     importacion = [
         [
             sg.Column([
@@ -60,23 +59,23 @@ def layout_rna():
         [sg.Button('Importar Datos', key='rna-IMPORTAR-', size=(15, 1))],
     ]
 
-    frame4 = sg.Frame('Datos Importados', importacion, key='rna-FRAME-4-',
-                      visible=False, font='Any 12', expand_x=True)
-
-    selector_modo = [
-        [sg.Text('Modo de datos')],
+    # --- Frame Unificado de Origen de Datos ---
+    origen_layout = [
+        [sg.Text('Seleccione el origen de los datos:', font=('Helvetica', 10, 'bold'))],
         [
-            sg.Radio('Sintéticos', 'MODO-DATOS-RNA',
-                     key='rna-MODO-SINTETICO-', default=True, enable_events=True),
-            sg.Radio('Importados', 'MODO-DATOS-RNA',
-                     key='rna-MODO-IMPORTADO-', enable_events=True),
+            sg.Radio('Generar Sintéticos', 'MODO-DATOS-RNA', key='rna-MODO-SINTETICO-', default=True, enable_events=True),
+            sg.Radio('Importar Archivo', 'MODO-DATOS-RNA', key='rna-MODO-IMPORTADO-', enable_events=True),
         ],
+        [sg.HorizontalSeparator(pad=(0, 10))],
+        # sg.pin permite ocultar/mostrar estos bloques sin romper el layout
+        [sg.pin(sg.Column(funcion, key='rna-FRAME-0-', visible=True))],
+        [sg.pin(sg.Column(importacion, key='rna-FRAME-4-', visible=False))]
     ]
+    
+    frame_origen = sg.Frame('Origen de datos', origen_layout, font='Any 12', expand_x=True)
 
     columna1 = [
-        [sg.Frame('Origen de datos', selector_modo, expand_x=True)],
-        [sg.pin(frame0)],
-        [sg.pin(frame4)],
+        [frame_origen],
         [sg.HorizontalSeparator()],
         [frame1],
         [sg.Button('Generar RNA', key='rna-GENERAR-', size=(15, 1))],
@@ -94,6 +93,10 @@ def layout_rna():
         [sg.HorizontalSeparator()],
         [frame3],
         [sg.HorizontalSeparator()],
-        [sg.Button('Exportar Modelo', key='rna-EXPORTAR-', size=(15, 1)),
-         sg.Button('Salir', key='rna-SALIR-', size=(10, 1))],
+        [
+            sg.Button('Salir', key='rna-SALIR-', button_color=("white", "#8B0000"), size=(10, 1)),
+            sg.Push(),
+            sg.Button('Exportar Modelo', key='rna-EXPORTAR-', size=(15, 1)),
+            sg.Button('Ir a PSO ➔', key='-RNA_GO_PSO-', button_color=("white", "#1E90FF"), size=(15, 1))
+        ],
     ]

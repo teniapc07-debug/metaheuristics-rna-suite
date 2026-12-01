@@ -34,7 +34,16 @@ def manejar_eventos_masa(event, values, window):
             window["-MASA_TARGET_COL-"].update(values=columnas)
             window["-MASA_FEATURE_COLS-"].update(values=columnas)
             
-            window["-MASA_STATUS-"].update("Archivo cargado correctamente. Configure las columnas.", text_color="green")
+            # --- LÓGICA DEL UMBRAL DE 100 FILAS ---
+            num_filas = len(df)
+            if num_filas < 100:
+                window["-MASA_GO_RNA-"].update(disabled=False)
+                msj = f"Archivo cargado ({num_filas} filas). Dataset pequeño, se recomienda generar datos y luego ir a RNA."
+                window["-MASA_STATUS-"].update(msj, text_color="orange")
+            else:
+                window["-MASA_GO_RNA-"].update(disabled=True)
+                msj = f"Archivo cargado ({num_filas} filas). Dataset suficiente, no se requiere aumento estrictamente."
+                window["-MASA_STATUS-"].update(msj, text_color="green")
 
         except Exception as e:
             window["-MASA_STATUS-"].update(f"Error al cargar: {str(e)}", text_color="red")
@@ -42,13 +51,31 @@ def manejar_eventos_masa(event, values, window):
         
         return True
 
-    # 2. EVENTO: Ejecutar MASA
+    # 2. EVENTO: Navegación a RNA
+    elif event == "-MASA_GO_RNA-":
+        # Asumiendo que la pestaña RNA está en el índice 1 del TabGroup
+        try:
+            window['-TABS-'].Widget.select(1) 
+        except Exception:
+            sg.popup_error("No se pudo cambiar de pestaña automáticamente. Por favor, haz clic en 'Constructor RNA'.")
+        return True
+
+    # 3. EVENTO: Navegación a PSO
+    elif event == "-MASA_GO_PSO-":
+        # Asumiendo que la pestaña PSO está en el índice 2 del TabGroup
+        try:
+            window['-TABS-'].Widget.select(2)
+        except Exception:
+            sg.popup_error("No se pudo cambiar de pestaña automáticamente. Por favor, haz clic en 'Optimizador PSO'.")
+        return True
+
+    # 4. EVENTO: Ejecutar MASA
     elif event == "-MASA_RUN-":
         filepath = values["-MASA_FILE_PATH-"]
         target_col = values["-MASA_TARGET_COL-"]
         feature_cols = values["-MASA_FEATURE_COLS-"]
         n_samples_str = values["-MASA_N_SAMPLES-"]
-        tipo_modelo = values.get("-MASA_MODEL_TYPE-", "Gaussiano (GPR)") # Por si acaso
+        tipo_modelo = values.get("-MASA_MODEL_TYPE-", "Gaussiano (GPR)")
 
         # --- Validaciones Previas ---
         if not filepath:
@@ -80,13 +107,9 @@ def manejar_eventos_masa(event, values, window):
         window.refresh()
 
         try:
-            # 1. Usar la fábrica para instanciar el modelo elegido por el usuario
             modelo_auxiliar = obtener_surrogate(tipo_modelo)
-            
-            # 2. Pasarlo al manager
             manager = MASAManager(surrogate_model=modelo_auxiliar)
             
-            # 3. Configurar rutas de salida
             try:
                 carpeta_export = rutas.carpeta_datos()
             except AttributeError:
@@ -98,7 +121,6 @@ def manejar_eventos_masa(event, values, window):
             nombre_salida = f"Dataset_Aumentado_{os.path.splitext(os.path.basename(filepath))[0]}.csv"
             output_path = os.path.join(carpeta_export, nombre_salida)
 
-            # 4. Ejecutar el pipeline
             resultado = manager.run_augmentation_pipeline(
                 filepath=filepath,
                 feature_cols=feature_cols,
@@ -107,18 +129,16 @@ def manejar_eventos_masa(event, values, window):
                 output_path=output_path
             )
 
-            # 5. Actualizar UI con éxito
             msj = (f"✅ ¡Éxito! Se generaron {resultado['n_synthetic_samples']} datos usando {tipo_modelo}.\n"
                    f"Guardado en: {resultado['output_path']}\n")
             
             window["-MASA_STATUS-"].update(msj, text_color="green")
             
-            # 6. Guardar en el estado global para la RNA
             estado.ruta_dataset_sintetico = output_path
             estado.hay_dataset_nuevo = True
             
             sg.popup("MASA finalizado con éxito", 
-                     f"El dataset sintético generado con {tipo_modelo} está listo para la RNA.", 
+                     f"El dataset sintético generado con {tipo_modelo} está listo.\nPuedes hacer clic en 'Ir a RNA' para continuar.", 
                      title="Proceso Completado")
 
         except Exception as e:
@@ -127,7 +147,7 @@ def manejar_eventos_masa(event, values, window):
 
         return True
 
-    # 3. EVENTO: Limpiar Formulario
+    # 5. EVENTO: Limpiar Formulario
     elif event == "-MASA_CLEAR-":
         window["-MASA_FILE_PATH-"].update("")
         window["-MASA_FILE_NAME-"].update("Ningún archivo seleccionado")
@@ -135,9 +155,10 @@ def manejar_eventos_masa(event, values, window):
         window["-MASA_TARGET_COL-"].update(values=[], value="")
         window["-MASA_FEATURE_COLS-"].update(values=[], set_to_index=[])
         window["-MASA_N_SAMPLES-"].update("50000")
-        # Si tienes el ComboBox del modelo, lo reseteamos aquí también
         if "-MASA_MODEL_TYPE-" in window.AllKeysDict:
              window["-MASA_MODEL_TYPE-"].update(value="Gaussiano (GPR)")
+        # Resetear botón de RNA
+        window["-MASA_GO_RNA-"].update(disabled=True)
         window["-MASA_STATUS-"].update("Estado: Esperando acción...", text_color="blue")
         return True
 

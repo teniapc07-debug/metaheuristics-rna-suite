@@ -163,9 +163,7 @@ def layout_pso(nv, defaults=None, rna_info=None, mostrar_editar_config=False, mo
                        font=("Arial", 12, "bold"),
                        size=(400, 500), expand_x=True, expand_y=True)
 
-    # ------------------------------------------------------------------
-    # Composición
-    # ------------------------------------------------------------------
+    
     col_izq = sp.Column([
         [frame_0],
         [frame_1],
@@ -178,13 +176,19 @@ def layout_pso(nv, defaults=None, rna_info=None, mostrar_editar_config=False, mo
     ], vertical_alignment='top', expand_x=True)
 
     botones_inferiores = [
-        sp.Button('Exportar Datos', size=(12, 1), key='pso-EXPORTAR-'),
-        sp.Button('Cerrar',         size=(10, 1), key='pso-CERRAR-'),
+        # Lado Izquierdo: Acciones de salida
+        sp.Button('Cerrar', key='pso-CERRAR-', button_color=("white", "#8B0000"), size=(10, 1)),
+        
+        sp.Push(),
+        
+        # Lado Derecho: Acciones principales y avance
+        sp.Button('Exportar Datos', size=(15, 1), key='pso-EXPORTAR-'),
+        sp.Button('Ir a Resultados ➔', key='-PSO_GO_RES-', button_color=("white", "#1E90FF"), size=(18, 1)),
     ]
 
     return [
         [sp.HorizontalSeparator()],
         [col_izq, sp.VSeparator(), col_der],
         [sp.HSeparator()],
-        [sp.Column([botones_inferiores], justification='center', expand_x=True)],
+        [sp.Column([botones_inferiores], expand_x=True, pad=(0, 5))],
     ]
