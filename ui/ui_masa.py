@@ -1,9 +1,6 @@
 import FreeSimpleGUI as sg
 
 def crear_layout_masa():
-    """
-    Crea el layout para la pestaña del Módulo Auxiliar de Aumento (MASA).
-    """
     header_font = ("Helvetica", 12, "bold")
     
     # --- Sección de Carga de Archivo ---
@@ -60,11 +57,19 @@ def crear_layout_masa():
         ]
     ]
 
-    # --- Sección de Ejecución y Estado ---
+        # --- Sección de Ejecución y Estado ---
     frame_ejecucion = [
         [
-            sg.Button("Ejecutar MASA y Generar Dataset", key="-MASA_RUN-", button_color=("white", "#2E8B57"), size=(30, 1)),
-            sg.Button("Limpiar", key="-MASA_CLEAR-")
+            # Lado Izquierdo
+            sg.Button("Salir", key="-MASA_SALIR-", button_color=("white", "#8B0000"), size=(10, 1)),
+            sg.Button("Limpiar", key="-MASA_CLEAR-"),
+            
+            sg.Push(),
+            
+            # Lado Derecho (Flujo secuencial)
+            sg.Button("Ejecutar MASA", key="-MASA_RUN-", button_color=("white", "#2E8B57"), size=(15, 1)),
+            sg.Button("Ir a PSO", key="-MASA_GO_PSO-", size=(10, 1)),
+            sg.Button("Ir a RNA ➔", key="-MASA_GO_RNA-", disabled=True, button_color=("white", "#1E90FF"), size=(15, 1))
         ],
         [sg.Text("Estado: Esperando acción...", key="-MASA_STATUS-", text_color="blue", size=(80, 2))]
     ]

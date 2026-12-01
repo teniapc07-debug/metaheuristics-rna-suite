@@ -89,8 +89,30 @@ def main():
             break
         event, values = result
 
-        if event in (sg.WIN_CLOSED, 'pso-CERRAR-', 'rna-SALIR-'):
+        if event in (sg.WIN_CLOSED, 'pso-CERRAR-', 'rna-SALIR-', '-MASA_SALIR-'):
             break
+
+        if event == "-MASA_GO_RNA-" or event == "-RNA_GO_PSO-" or event == "-PSO_GO_RES-":
+            try:
+                # MASA (0) -> RNA (1)
+                if event == "-MASA_GO_RNA-":
+                    window['-TABS-'].Widget.select(1) 
+                # RNA (1) -> PSO (2)
+                elif event == "-RNA_GO_PSO-":
+                    window['-TABS-'].Widget.select(2)
+                # PSO (2) -> RESULTADOS (3)
+                elif event == "-PSO_GO_RES-":
+                    window['-TABS-'].Widget.select(3)
+            except Exception as e:
+                print(f"Error al cambiar de pestaña: {e}")
+            continue
+
+        if event == "-MASA_GO_PSO-":
+            try:
+                window['-TABS-'].Widget.select(2)
+            except Exception as e:
+                print(f"Error al cambiar de pestaña: {e}")
+            continue
 
         if event.startswith("-MASA_"):
             manejado = manejar_eventos_masa(event, values, window)
