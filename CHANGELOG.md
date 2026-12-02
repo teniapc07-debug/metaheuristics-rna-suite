@@ -20,6 +20,36 @@ y el versionado sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [0.5.0] - 2026-11-30
+
+Esta versión representa un hito mayor en la arquitectura del proyecto, introduciendo el módulo de aumento de datos y estableciendo un flujo de trabajo metodológico estricto para la investigación.
+
+### Añadido (Added)
+*   **Módulo MASA (Modelo Auxiliar de Surrogación y Aumento):**
+    *   Implementación de la clase base abstracta `BaseSurrogate` para futuros modelos.
+    *   Integración de dos modelos surrogantes iniciales: `GPRSurrogate` (Procesos Gaussianos) y `PolynomialSurrogate` (Regresión Polinomial/Ridge).
+    *   Creación de la fábrica (`factory.py`) para instanciar dinámicamente el modelo seleccionado.
+    *   Generación de datasets sintéticos con opción de exportación en formato `.csv` o `.xlsx` mediante diálogo nativo.
+*   **Nueva Interfaz Gráfica (UI) para MASA:**
+    *   Diseño basado en "Tarjetas" (Cards) con estadísticas dinámicas del dataset (filas, columnas, nulos).
+    *   Simulación de "Zona de Carga" con previsualización tabular de los datos.
+    *   Lógica de "Bloqueo Suave" (Soft Block): Advertencia metodológica al intentar avanzar a la RNA con menos de 100 filas sin generar datos sintéticos previos.
+*   **Selección Dinámica de Variables (X, Y):**
+    *   Tanto en MASA como en el Constructor de RNA, ahora es posible cargar un archivo (CSV/Excel) y seleccionar explícitamente qué columnas corresponden a las variables independientes (X) y cuál a la variable dependiente (Y).
+*   **Navegación de Flujo Secuencial:**
+    *   Botones de navegación rápida ("Ir a RNA ➔", "Ir a PSO ➔") en las interfaces para guiar al usuario a través del pipeline (MASA -> RNA -> PSO).
+
+### Cambiado (Changed)
+*   **Estandarización de la UI:**
+    *   Unificación del diseño de las barras inferiores de todas las pestañas (Botones de salida/limpieza a la izquierda; acciones principales y navegación a la derecha).
+    *   Adaptación del tema visual al modo oscuro (DarkGrey5), reemplazando fondos blancos puros por tonos grises oscuros (`#2b2b2b`) y alertas en tonos marrones (`#3d2e1f`) para reducir la fatiga visual.
+*   **Lógica del Constructor de RNA:**
+    *   Separación del proceso de "Importación de archivo" y "Procesamiento de datos", permitiendo al usuario reconfigurar las variables sin tener que volver a buscar el archivo en el disco.
+*   **Arquitectura del Proyecto:**
+    *   Centralización de la gestión de rutas de exportación utilizando el módulo `rutas.py`.
+
+---
+
 ## [v0.4.0] - 2026-10-07
 
 Cuarta release. Añade el empaquetado como ejecutable portable para Windows.

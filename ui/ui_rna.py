@@ -53,7 +53,7 @@ def layout_rna():
             
             sg.Column([
                 [sg.Text('Variables de Entrada (X): (Ctrl+Clic)')],
-                [sg.Listbox(values=[], select_mode=sg.LISTBOX_SELECT_MODE_MULTIPLE, key='rna-COL_X-', size=(25, 4))]
+                [sg.Listbox(values=[], select_mode=sg.LISTBOX_SELECT_MODE_MULTIPLE, key='rna-COL_X-', size=(25, 3))]
             ], pad=(0, 10))
         ],
         [sg.Button('Importar Datos', key='rna-IMPORTAR-', size=(15, 1))],
