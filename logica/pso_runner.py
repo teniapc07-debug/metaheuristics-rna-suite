@@ -72,6 +72,66 @@ def actualizar_grafica(window, dtframe):
 
     _embed_figure(window, fig)
 
+def actualizar_grafica_datos(window, dtframe, verificacion=None):
+    """
+    Figura de 2 subplots:
+      izq: convergencia (igual que actualizar_grafica)
+      der: datos observados vs predicción con θ* (o residuales si d>1)
+    """
+    if dtframe is None or dtframe.empty:
+        return
+    col_valor = next((c for c in ('Mejor_Valor', 'Mejor Valor Enjambre')
+                      if c in dtframe.columns), None)
+    if col_valor is None:
+        return
+    valores = dtframe[col_valor].to_numpy(dtype=float)
+    iteraciones = np.arange(1, len(valores) + 1)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5), dpi=100)
+
+    # --- izquierda: convergencia ---
+    ax1.plot(iteraciones, valores, marker='o', color='b')
+    ax1.set_title('Evolución del mejor valor')
+    ax1.set_xlabel('Iteración'); ax1.set_ylabel('Mejor valor')
+    ax1.grid(True, alpha=0.3)
+
+    # --- derecha: ajuste ---
+    if (estado.funcion_objetivo_datos is not None
+            and estado.datos_X is not None
+            and verificacion is not None
+            and 'theta_hat' in verificacion):
+        X = estado.datos_X
+        y = estado.datos_y
+        modelo = estado.datos_modelo
+        theta_hat = np.asarray(verificacion['theta_hat'], dtype=float)
+        y_hat = modelo(X, theta_hat)
+
+        d = X.shape[1]
+        if d == 1:
+            orden = np.argsort(X[:, 0])
+            ax2.scatter(X[:, 0], y, s=12, alpha=0.5, label='Datos')
+            ax2.plot(X[orden, 0], y_hat[orden], color='r', lw=1.5,
+                     label=f'Ajuste ({estado.datos_metrica})')
+            ax2.set_xlabel('x1'); ax2.set_ylabel('y')
+            ax2.set_title(f'R²={verificacion.get("r2_train", float("nan")):.4f}'
+                          f'  RMSE={verificacion.get("rmse_train", float("nan")):.4g}')
+            ax2.legend()
+            ax2.grid(True, alpha=0.3)
+        else:
+            # d>1: y_obs vs y_pred + residuales
+            ax2.scatter(y, y_hat, s=12, alpha=0.6)
+            lims = [min(y.min(), y_hat.min()), max(y.max(), y_hat.max())]
+            ax2.plot(lims, lims, 'k--', lw=1, label='y = ŷ')
+            ax2.set_xlabel('y observada'); ax2.set_ylabel('ŷ predicha')
+            ax2.set_title('Observado vs predicho')
+            ax2.legend(); ax2.grid(True, alpha=0.3)
+    else:
+        ax2.axis('off')
+
+    fig.tight_layout()
+    estado.ultima_figura = fig
+    estado.ultimo_dtframe = dtframe
+    _embed_figure(window, fig)
 
 # ---------------------------------------------------------------
 # Handlers
@@ -81,8 +141,19 @@ def _guardar_defaults(values):
         if k.startswith('pso-'):
             estado.defaults[k] = v
 
-
 def handle(event, values, window):
+    if event in ('pso-SWITCH_DATOS-', 'pso-SWITCH_RNA-', 'pso-SWITCH_SIMB-'):
+        if values['pso-SWITCH_DATOS-']:
+            window['pso-FRAME-DATOS-'].update(visible=True)
+            window['pso-FRAME-RNA-'].update(visible=False)
+        elif values['pso-SWITCH_RNA-']:
+            window['pso-FRAME-DATOS-'].update(visible=False)
+            window['pso-FRAME-RNA-'].update(visible=True)
+        elif values['pso-SWITCH_SIMB-']:
+            window['pso-FRAME-DATOS-'].update(visible=False)
+            window['pso-FRAME-RNA-'].update(visible=False)
+        return None
+
     if event == 'pso-REENTRENAR-':
         return _preparar_reentrenamiento(window)
     
@@ -273,8 +344,44 @@ def handle(event, values, window):
         refrescar_lista_modelos(window)
         return None
 
-    return None
+    if event == 'pso-CARGAR_DATOS-':
+        from logica.dialogo_datos import abrir_dialogo_datos
+        res = abrir_dialogo_datos()
+        if res is None:
+            return None
+        logger.info(f"Datos cargados: {res['archivo']} "
+                    f"(N={res['X'].shape[0]}, d={res['d']}, p={res['p']})")
+        estado.datos_info_texto = (
+            f"Datos: {Path(res['archivo']).name}\n"
+            f"d={res['d']}  |  p={res['p']}  |  métrica={res['metrica']}\n"
+            f"Modelo: {res['expr']}"
+        )
+        window['pso-INFO_DATOS-'].update(estado.datos_info_texto)
+        window['pso-PIN_QUITAR_DATOS-'].update(visible=True)
+        window['pso-ESTADO-'].update('Datos listos. Pulsa "Iniciar PSO".')
+        return 'REBUILD'
 
+    if event == 'pso-QUITAR_DATOS-':
+        estado.funcion_objetivo_datos = None
+        estado.datos_X = estado.datos_y = None
+        estado.datos_modelo = None
+        estado.datos_expr = None
+        estado.datos_d = None
+        estado.datos_info_texto = (
+            'No hay datos cargados. '
+            'Se usará la función simbólica o el modelo RNA.')
+        window['pso-INFO_DATOS-'].update(estado.datos_info_texto)
+        window['pso-PIN_QUITAR_DATOS-'].update(visible=False)
+        logger.info("Datos descargados")
+        return None
+        
+    if values['pso-HIST-']:
+        if estado.funcion_objetivo_datos is not None:
+            actualizar_grafica_datos(window, enj.dtframe, verificacion)
+        else:
+            actualizar_grafica(window, enj.dtframe)
+
+    return None
 
 # ---------------------------------------------------------------
 # Implementaciones auxiliares
@@ -325,7 +432,6 @@ def _dialogo_avanzados():
             for k, v in sp_vals.items():
                 w[k].update(value=v)
     w.close()
-
 
 def _importar_csv_params():
     archivo = sp.popup_get_file(
@@ -457,6 +563,12 @@ def _limpiar():
         'pso-C1-': '1.5', 'pso-C2-': '1.5', 'pso-RED_W-': True,
         'pso-RONDAS-': '10', 'pso-TOL-': '1e-6',
     }
+    estado.funcion_objetivo_datos = None
+    estado.datos_X = estado.datos_y = None
+    estado.datos_modelo = None
+    estado.datos_expr = None
+    estado.datos_d = None
+    estado.datos_info_texto = 'No hay datos cargados. Se usará la función simbólica o el modelo RNA.'
 
 def _ejecutar_pso(values, window):
     try:
@@ -473,7 +585,12 @@ def _ejecutar_pso(values, window):
 
         punto_prueba = (np.array(lim_inf) + np.array(lim_sup)) / 2
 
-        if estado.funcion_objetivo_rna is not None:
+        if estado.funcion_objetivo_datos is not None:
+            funcion_objetivo = estado.funcion_objetivo_datos
+            origen = f'datos ({estado.datos_metrica})'
+            logger.info(f"Modo: datos | expr={estado.datos_expr!r} | "
+                        f"N={estado.datos_X.shape[0]} | d={estado.datos_d}")
+        elif estado.funcion_objetivo_rna is not None:
             funcion_objetivo = estado.funcion_objetivo_rna
             origen = 'modelo RNA'
         else:
@@ -556,7 +673,71 @@ def _ejecutar_pso(values, window):
         except Exception:
             pass
 
-                # --- Registrar en el historial ---
+        # --- Verificacion post-optimizacion -- #
+        verificacion = None
+        if (estado.modelo_con_origen
+            and estado.modelo_con_origen.get('modo') == 'sintetico' 
+            and estado.modelo_con_origen.get('funcion') 
+            and estado.funcion_objetivo_rna is not None):
+            try:
+                f_real = modulo_funcion_objetivo.crear_funcion_objetivo(
+                    estado.modelo_con_origen['funcion'], nv_local, punto_prueba)
+                y_hat = float(enj.valor_optimo)
+                y_real = float(f_real(enj.posicion_optima))
+                verificacion = {
+                    'f_hat': y_hat,
+                    'f_real': y_real,
+                    'error_abs': abs(y_hat - y_real),
+                    'error_rel': abs(y_hat - y_real) / (abs(y_real) + 1e-12),
+                    'aceptable': abs(y_hat - y_real) <= max(1e-3, 0.05 * abs(y_real)),
+                }
+                logger.info(f"Verificación surrogate: f_hat={y_hat:.6g}, "
+                            f"f_real={y_real:.6g}, err={verificacion['error_abs']:.3g}")
+                if not verificacion['aceptable']:
+                    sp.popup_warning(
+                        f'El PSO convergió sobre la RNA, pero la función real da '
+                        f'un valor distinto:\n\n  RNA:  {y_hat:.6g}\n  real: {y_real:.6g}\n\n'
+                        f'El modelo surrogate es impreciso en la región del óptimo.'
+                    )
+            except Exception as exc:
+                logger.warning(f"No se pudo verificar contra la función real: {exc}")
+        elif (estado.funcion_objetivo_datos is not None and estado.datos_X is not None):
+            try:
+                X = estado.datos_X; y = estado.datos_y
+                modelo = estado.datos_modelo
+                theta_hat = np.asarray(enj.posicion_optima, dtype=float).ravel()
+
+                y_hat = np.asarray(modelo(X, theta_hat), dtype=float).ravel()
+                ss_res = float(np.sum((y - y_hat) ** 2))
+                ss_tot = float(np.sum((y - y.mean()) ** 2))
+                r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else float('nan')
+                rmse = float(np.sqrt(ss_res / len(y)))
+
+                rango = np.ptp(X, axis=0)
+                rango[rango == 0] = 1.0
+                Xn = (X - X.min(axis=0)) / rango
+                xn = (theta_hat - X.min(axis=0)) / rango
+                dist_min = None
+                if theta_hat.shape[0] == X.shape[1]:
+                    dist_min = float(np.min(np.linalg.norm(Xn - xn, axis=1)))
+
+                verificacion = {
+                    'tipo': 'datos',
+                    'r2_train': float(r2),
+                    'rmse_train': rmse,
+                    'f_hat': float(enj.valor_optimo),
+                    'theta_hat': theta_hat.tolist(),
+                    'dist_min_train': dist_min,
+                }
+                logger.info(f"Verificación datos: R²={r2:.4f}, RMSE={rmse:.4g}, "
+                            f"dist_min={dist_min}")
+                if r2 < 0.8:
+                    logger.warning(f"R²={r2:.3f} < 0.8: el modelo explica poco "
+                                f"de la varianza de los datos.")
+            except Exception as exc:
+                logger.warning(f"No se pudo verificar modo datos: {exc}")
+
+        # --- Registrar en el historial ---
         try:
             origen = (Path(estado.ruta_rna).name
                       if estado.ruta_rna
@@ -576,6 +757,7 @@ def _ejecutar_pso(values, window):
                 ],
                 'iteracion_optimo': int(enj.iteracion_optimo),
                 'tiempo_seg': float(getattr(enj, 'tiempo_total', 0.0)),
+                'verificacion': verificacion,
             }
             entrada_guardada = historial.agregar_entrada(entrada)
             logger.info(f"Historial: entrada id={entrada_guardada['id']} "
@@ -767,7 +949,6 @@ def _formato_tiempo(seg):
     s = seg % 60
     return f"{m}m {s:.0f}s"
 
-
 def refrescar_tabla_historial(window):
     """Vuelca las últimas 20 entradas (más recientes primero) en la tabla."""
     entradas = historial.cargar_historial()
@@ -788,14 +969,12 @@ def refrescar_tabla_historial(window):
         ])
     window['res-HISTTABLA-'].update(values=filas)
 
-
 def toggle_historial(window):
     """Alterna la visibilidad del panel y refresca la tabla al mostrarlo."""
     estado.historial_visible = not estado.historial_visible
     window['res-HISTCONT-'].update(visible=estado.historial_visible)
     if estado.historial_visible:
         refrescar_tabla_historial(window)
-
 
 def limpiar_historial_ui(window):
     """Vacía el historial tras confirmación del usuario."""
@@ -804,7 +983,6 @@ def limpiar_historial_ui(window):
     historial.limpiar_historial()
     window['res-HISTTABLA-'].update(values=[])
     sp.popup_ok('Historial vaciado.')
-
 
 def exportar_historial_tabla():
     """Exporta el historial completo a Excel (o CSV si el usuario lo pide)."""
@@ -835,6 +1013,12 @@ def exportar_historial_tabla():
             'mejor_valor': e.get('mejor_valor', ''),
             'iteracion_optimo': e.get('iteracion_optimo', ''),
             'tiempo_seg': e.get('tiempo_seg', ''),
+            'f_hat': e.get('verificacion', {}).get('f_hat', ''),
+            'f_real': e.get('verificacion', {}).get('f_real', ''),
+            'aceptable': e.get('verificacion', {}).get('aceptable', ''),
+            'verificacion_tipo': (e.get('verificacion') or {}).get('tipo', ''),
+            'r2_train': (e.get('verificacion') or {}).get('r2_train', ''),
+            'rmse_train': (e.get('verificacion') or {}).get('rmse_train', ''),
         })
     df = pd.DataFrame(filas)
 
@@ -845,7 +1029,6 @@ def exportar_historial_tabla():
     except Exception as exc:
         logger.error(f"Error al exportar historial: {exc}")
         sp.popup_error(f'Error al exportar:\n{exc}')
-
 
 def restaurar_desde_historial(window, idx_fila):
     """Restaura los parámetros de la fila seleccionada en el tab PSO.
