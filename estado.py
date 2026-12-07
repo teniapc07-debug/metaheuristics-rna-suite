@@ -88,4 +88,6 @@ class Estado:
         self.datos_d = None
         self.datos_figura = None
 
+        self.ultima_ecuacion_opt = "No hay ecuación generada. Ejecuta el PSO en Modo Datos."
+
 estado = Estado()
