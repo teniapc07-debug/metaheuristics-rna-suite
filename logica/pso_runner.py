@@ -146,12 +146,15 @@ def handle(event, values, window):
         if values['pso-SWITCH_DATOS-']:
             window['pso-FRAME-DATOS-'].update(visible=True)
             window['pso-FRAME-RNA-'].update(visible=False)
+            window['pso-FUNCION-'].update(disabled=True) # Bloquear fórmula
         elif values['pso-SWITCH_RNA-']:
             window['pso-FRAME-DATOS-'].update(visible=False)
             window['pso-FRAME-RNA-'].update(visible=True)
+            window['pso-FUNCION-'].update(disabled=True)
         elif values['pso-SWITCH_SIMB-']:
             window['pso-FRAME-DATOS-'].update(visible=False)
             window['pso-FRAME-RNA-'].update(visible=False)
+            window['pso-FUNCION-'].update(disabled=False) # Habilitar fórmula
         return None
 
     if event == 'pso-REENTRENAR-':
@@ -381,6 +384,17 @@ def handle(event, values, window):
         else:
             actualizar_grafica(window, enj.dtframe)
 
+    if event == 'res-COPIAR_EQ-':
+        ecuacion = values.get('res-ECUACION-', '')
+        if ecuacion and "No hay" not in ecuacion:
+            try:
+                window.TKroot.clipboard_clear()
+                window.TKroot.clipboard_append(ecuacion)
+                sp.popup_ok("Ecuación copiada al portapapeles.")
+            except Exception as e:
+                sp.popup_error(f"No se pudo copiar: {e}")
+        return None
+
     return None
 
 # ---------------------------------------------------------------
@@ -585,15 +599,18 @@ def _ejecutar_pso(values, window):
 
         punto_prueba = (np.array(lim_inf) + np.array(lim_sup)) / 2
 
-        if estado.funcion_objetivo_datos is not None:
+        if values.get('pso-SWITCH_DATOS-', False) and estado.funcion_objetivo_datos is not None:
             funcion_objetivo = estado.funcion_objetivo_datos
             origen = f'datos ({estado.datos_metrica})'
-            logger.info(f"Modo: datos | expr={estado.datos_expr!r} | "
-                        f"N={estado.datos_X.shape[0]} | d={estado.datos_d}")
-        elif estado.funcion_objetivo_rna is not None:
+            
+        elif values.get('pso-SWITCH_RNA-', False) and estado.funcion_objetivo_rna is not None:
             funcion_objetivo = estado.funcion_objetivo_rna
             origen = 'modelo RNA'
+            
         else:
+            if values.get('pso-SWITCH_DATOS-', False) or values.get('pso-SWITCH_RNA-', False):
+                sp.popup_error("Has seleccionado Datos o RNA como origen, pero no has cargado nada.")
+                return
             funcion_objetivo = modulo_funcion_objetivo.crear_funcion_objetivo(
                 values['pso-FUNCION-'], nv_local, punto_prueba)
             origen = 'función simbólica'
@@ -737,6 +754,23 @@ def _ejecutar_pso(values, window):
             except Exception as exc:
                 logger.warning(f"No se pudo verificar modo datos: {exc}")
 
+        # --- Generar y mostrar la ecuación final (solo Modo Datos) ---
+        if estado.funcion_objetivo_datos is not None and estado.datos_expr:
+            try:
+                from PSO_MV.modelo_parametrico import generar_ecuacion_final
+                ecuacion_opt = generar_ecuacion_final(estado.datos_expr, enj.posicion_optima, precision=4)
+                estado.ultima_ecuacion_opt = ecuacion_opt
+                window['res-ECUACION-'].update(ecuacion_opt)
+                logger.info(f"Ecuación final optimizada: {ecuacion_opt}")
+            except Exception as exc:
+                logger.error(f"No se pudo generar la ecuación final: {exc}")
+        else:
+            # Si fue RNA o Simbólica, limpiamos el panel
+            try:
+                window['res-ECUACION-'].update("No aplica (se usó RNA o función simbólica).")
+            except Exception:
+                pass
+
         # --- Registrar en el historial ---
         try:
             origen = (Path(estado.ruta_rna).name
@@ -790,7 +824,13 @@ def redibujar_resultados(window):
             _embed_figure(window, estado.ultima_figura)
         except Exception:
             pass
-
+    
+    # Restaurar la ecuación
+    try:
+        window['res-ECUACION-'].update(estado.ultima_ecuacion_opt)
+    except Exception:
+        pass
+    
 def _dialogo_editar_config():
     """Abre un diálogo para editar el bloque `pso` del config.json del modelo RNA cargado."""
     if estado.ruta_rna is None:
