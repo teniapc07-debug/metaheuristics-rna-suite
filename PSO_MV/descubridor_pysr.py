@@ -1,6 +1,7 @@
 # PSO_MV/descubridor_pysr.py
 import numpy as np
 import logging
+from logica import rutas
 from sklearn.preprocessing import StandardScaler
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ def descubrir_ecuacion(X, y, timeout_seg=60):
         progress=False,
         model_selection="best",
         random_state=42
+        output_directory=str(rutas.carpeta_resultados_pso() / "pysr_outputs")
     )
     
     # --- 3. Entrenar con los datos escalados ---
