@@ -15,13 +15,6 @@ def cargar_funcion_prediccion(carpeta_modelo):
       - scaler_x.save
       - scaler_y.save
       - config.json  (nv, lim_inf, lim_sup, columnas_x, [origen])
-
-    Devuelve:
-      funcion_prediccion(x) -> float
-      nv        (int)
-      lim_inf   (list[float])
-      lim_sup   (list[float])
-      origen    (dict | None)  — metadatos del entrenamiento si existen
     """
     carpeta = Path(carpeta_modelo)
     modelo_path = carpeta / 'modelo.keras'
@@ -46,10 +39,15 @@ def cargar_funcion_prediccion(carpeta_modelo):
     origen = config.get('origen')
 
     def funcion_prediccion(x):
-        x_pr = np.array(x, dtype=float).reshape(1, -1)
-        x_pr_sca = scaler_x.transform(x_pr)
-        y_pr_sca = modelo.predict(x_pr_sca, verbose=0)
-        y_pr = scaler_y.inverse_transform(y_pr_sca)
-        return float(y_pr.flatten()[0])
+        return float(_predecir_lote(np.asarray(x, dtype=float)[None, :])[0])
 
-    return funcion_prediccion, nv, lim_inf, lim_sup, origen
+    def funcion_prediccion_lote(X):
+        X = np.atleast_2d(np.asarray(X, dtype=float))
+        return _predecir_lote(X)   # vector de floats
+
+    def _predecir_lote(X):
+        Xs = scaler_x.transform(X)
+        ys = modelo.predict(Xs, verbose=0).ravel()
+        return scaler_y.inverse_transform(ys.reshape(-1, 1)).ravel()
+
+    return funcion_prediccion, funcion_prediccion_lote, nv, lim_inf, lim_sup, origen

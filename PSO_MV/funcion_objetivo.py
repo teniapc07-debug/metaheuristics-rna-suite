@@ -117,3 +117,57 @@ def crear_funcion_objetivo(expresion, n_variables, punto_prueba=None):
         punto_prueba = np.ones(n_variables)
     funcion_objetivo(punto_prueba)
     return funcion_objetivo
+
+def crear_funcion_objetivo_datos(X, y, modelo, metrica='mse', pesos=None):
+        """
+        Construye un Callable theta -> float que mide el error del modelo
+        paramétrico `modelo(X, theta)` sobre los datos (X, y).
+
+        Parameters
+        ----------
+        X : array (N, d)         variables independientes (fijas)
+        y : array (N,)           variable dependiente observada
+        modelo : callable        modelo(X, theta) -> y_hat (N,)
+        metrica : {'mse','rmse','mae'}
+        pesos : array (N,) o None
+
+        Returns
+        -------
+        callable  theta -> float    (apta como `funcion_objetivo` del PSO)
+        """
+        X = np.asarray(X, dtype=float)
+        if X.ndim == 1:
+            X = X[:, None]
+        y = np.asarray(y, dtype=float).ravel()
+        if y.shape[0] != X.shape[0]:
+            raise ValueError(f'X tiene {X.shape[0]} filas, y tiene {y.shape[0]}')
+
+        if pesos is None:
+            pesos = np.ones_like(y)
+        else:
+            pesos = np.asarray(pesos, dtype=float).ravel()
+            if pesos.shape != y.shape:
+                raise ValueError('pesos debe tener la misma longitud que y')
+
+        if metrica not in ('mse', 'rmse', 'mae'):
+            raise ValueError(f"metrica desconocida: {metrica!r}")
+
+        def _fitness(theta):
+            theta = np.asarray(theta, dtype=float).ravel()
+            y_hat = np.asarray(modelo(X, theta), dtype=float).ravel()
+            if y_hat.shape != y.shape:
+                raise ValueError(
+                    f'modelo devolvió shape {y_hat.shape}, se esperaba {y.shape}')
+            resid = y - y_hat
+            if metrica == 'mse':
+                return float(np.mean(pesos * resid**2))
+            if metrica == 'rmse':
+                return float(np.sqrt(np.mean(pesos * resid**2)))
+            return float(np.mean(pesos * np.abs(resid)))
+
+        _fitness.X = X
+        _fitness.y = y
+        _fitness.modelo = modelo
+        _fitness.metrica = metrica
+        _fitness.__name__ = f'fitness_datos_{metrica}'
+        return _fitness

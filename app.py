@@ -52,8 +52,13 @@ def _build_window():
     tab_pso = sg.Tab(
         'Optimizador PSO',
         layout_pso(
-            estado.nv, estado.defaults,
-            rna_info=estado.rna_info_texto, mostrar_editar_config=(estado.ruta_rna is not None), modelo_actual=estado.modelo_combo_actual, mostrar_reentrenar=(estado.modelo_con_origen is not None),
+            nv=estado.nv,
+            defaults=estado.defaults,
+            rna_info=estado.rna_info_texto,
+            mostrar_editar_config=estado.ruta_rna is not None,
+            mostrar_reentrenar=estado.modelo_con_origen is not None,
+            datos_info=estado.datos_info_texto,
+            mostrar_quitar_datos=estado.funcion_objetivo_datos is not None,
         ),
         key='pso-TAB-', expand_x=True, expand_y=True,
     )
@@ -67,10 +72,9 @@ def _build_window():
                        expand_x=True, expand_y=True)
 
     w = sg.Window('Suite PSO + RNA', [[tabs]],
-                  resizable=True, finalize=True, size=(1400, 900))
+                  resizable=True, finalize=True) 
     w.maximize()
     return w
-
 
 def main():
     window = _build_window()

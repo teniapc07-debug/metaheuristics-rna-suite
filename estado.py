@@ -47,6 +47,7 @@ class Estado:
             'pso-RONDAS-':         '10',
             'pso-TOL-':            '1e-6',
         }
+        self.datos_info_texto = 'No hay datos cargados. Se usará la función simbólica o el modelo RNA.'
 
         # --- Función objetivo activa (simbólica o RNA) ---
         self.funcion_objetivo_rna = None
@@ -76,5 +77,15 @@ class Estado:
         # --- Punto 5: reentrenamiento desde PSO ---
         self.rna_presets: dict | None = None
         self.modelo_con_origen: dict | None = None
+
+        # --- Modo 1_ PSO sobre datos ---
+        self.funcion_objetivo_datos = None
+        self.datos_X = None
+        self.datos_y = None
+        self.datos_metrica = 'mse'
+        self.datos_modelo = None
+        self.datos_expr = None
+        self.datos_d = None
+        self.datos_figura = None
 
 estado = Estado()
