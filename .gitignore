@@ -42,3 +42,12 @@ dist/
 
 # ---------- Inno Setup ----------
 Output/
+
+# PySR outputs
+outputs/
+_pysr_*
+*.bkup
+
+# Datos de prueba / temporales
+datos_prueba.csv
+_test_modo1/
