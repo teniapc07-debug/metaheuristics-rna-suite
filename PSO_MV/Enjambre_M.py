@@ -47,13 +47,20 @@ class enjambre:
             self.particulas.append(part_i)
     
     def evaluar_enjambre(self,optimizacion,funcion_objetivo,info=False):
-        for p in self.particulas:
-            p.evaluar_particula(
-                optimizacion=optimizacion,
-                funcion_objetivo=funcion_objetivo,
-                info=info
-            )
-        
+        lote = getattr(funcion_objetivo, "lote", None)
+        if lote is not None:
+            X = np.vstack([p.posicion for p in self.particulas])
+            vals = np.asarray(lote(X), dtype=float).ravel()
+            for p, v in zip(self.particulas, vals):
+                p._fijar_valor(float(v), optimizacion)
+        else:
+            for p in self.particulas:
+                p.evaluar_particula(
+                    optimizacion=optimizacion,
+                    funcion_objetivo=funcion_objetivo,
+                    info=info
+                )
+            
         if optimizacion == 'Minimización':
             self.mej_part = copy.deepcopy(
                 min(self.particulas, key=lambda p: float(np.asarray(p.mej_valor).squeeze()))
