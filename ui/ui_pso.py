@@ -2,11 +2,14 @@
 import FreeSimpleGUI as sp
 
 
-def layout_pso(nv, defaults=None, rna_info=None, mostrar_editar_config=False, modelo_actual='', mostrar_reentrenar=False):
+def layout_pso(nv, defaults=None, rna_info=None, mostrar_editar_config=False, modelo_actual='', mostrar_reentrenar=False, datos_info=None, mostrar_quitar_datos=False):
     if defaults is None:
         defaults = {}
     if rna_info is None:
         rna_info = 'No hay modelo RNA cargado. Se usará la función simbólica.'
+    if datos_info is None:
+        datos_info = ('No hay datos cargados. '
+                      'Se usará la función simbólica o el modelo RNA.')
 
     metodos = ['Minimización', 'Maximización']
     lst = sp.Combo(
@@ -15,61 +18,62 @@ def layout_pso(nv, defaults=None, rna_info=None, mostrar_editar_config=False, mo
         key='pso-OPT-',
     )
 
-        # ------------------------------------------------------------------
-    # Sección 0: Importación de RNA (opcional)
+    # ------------------------------------------------------------------
+    # SWITCH: Selección de origen (Datos o RNA)
+    # ------------------------------------------------------------------
+    switch_layout = [
+        [sp.Text("Origen del objetivo:", font=("Arial", 12, "bold")),
+         sp.Radio('Datos', 1, key='pso-SWITCH_DATOS-', enable_events=True,
+                  default=True, font=("Arial", 11)),
+         sp.Radio('RNA', 1, key='pso-SWITCH_RNA-', enable_events=True,
+                  default=False, font=("Arial", 11)),
+         sp.Radio('Simbólica', 1, key='pso-SWITCH_SIMB-', enable_events=True,
+                  default=False, font=("Arial", 11))]
+    ]
+    frame_switch = sp.Frame('Origen del Objetivo', switch_layout,
+                            font=("Arial", 12, "bold"), expand_x=True)
+
+    # ------------------------------------------------------------------
+    # Sección 0a: Carga de datos para Modo 1
+    # ------------------------------------------------------------------
+    seccion_datos = [
+        [sp.Text('Cargue un CSV y defina un modelo paramétrico.',
+                 font=("Arial", 10, "italic"), text_color='#B0B0B0', expand_x=True)],
+        [sp.Button('Cargar datos (Modo 1)', key='pso-CARGAR_DATOS-', size=(22, 1)),
+         sp.Column([[sp.Button('Quitar datos', key='pso-QUITAR_DATOS-', size=(18, 1))]],
+                   key='pso-PIN_QUITAR_DATOS-', pad=(0, 0), visible=mostrar_quitar_datos)],
+        [sp.Multiline(size=(60, 3), key='pso-INFO_DATOS-', disabled=True,
+                      autoscroll=True, font=("Arial", 10), expand_x=True,
+                      default_text=datos_info)],
+    ]
+    frame_datos = sp.pin(sp.Frame('Modo 1: Ajuste sobre datos', seccion_datos,
+                           key='pso-FRAME-DATOS-', visible=True, 
+                           font=("Arial", 12, "bold"), expand_x=True))
+
+    # ------------------------------------------------------------------
+    # Sección 0b: Importación de RNA
     # ------------------------------------------------------------------
     importacion = [
-        [sp.Text(
-            'Opcional. Si carga un modelo RNA, se ignorará la función simbólica '
-            'definida en Controles.',
-            font=("Arial", 10, "italic"), text_color='#B0B0B0',
-            expand_x=True)],
+        [sp.Text('Cargue un modelo RNA previamente entrenado.',
+                 font=("Arial", 10, "italic"), text_color='#B0B0B0', expand_x=True)],
         [sp.Text('Modelo RNA disponible:', font=("Arial", 12))],
-        [sp.Combo(
-            values=[],
-            key='pso-MODELO_COMBO-',
-            size=(45, 1),
-            readonly=False,
-            enable_events=False,
-            font=("Arial", 11),
-            default_value='',
-        ),
-         sp.Button('⟳', key='pso-REFRESCAR_LISTA-', size=(4, 1),
-                   tooltip='Volver a escanear modelos disponibles'),
-         sp.FolderBrowse('Examinar…', size=(12, 1), key='pso-EXAMINAR-',
-                         target='pso-RUTA_RNA-'),
+        [sp.Combo(values=[], key='pso-MODELO_COMBO-', size=(45, 1), readonly=False,
+                  font=("Arial", 11), default_value=''),
+         sp.Button('⟳', key='pso-REFRESCAR_LISTA-', size=(4, 1)),
+         sp.FolderBrowse('Examinar…', size=(12, 1), key='pso-EXAMINAR-', target='pso-RUTA_RNA-'),
          sp.Input(key='pso-RUTA_RNA-', size=(20, 1), visible=False)],
-
-        # ---- Fila 1 de botones: Cargar | Quitar ----
         [sp.Button('Cargar modelo RNA', key='pso-CARGAR_RNA-', size=(22, 1)),
          sp.Button('Quitar modelo',    key='pso-QUITAR_RNA-',  size=(18, 1))],
-
-        # ---- Fila 2 de botones: Editar config | Reentrenar ----
-        [sp.Column(
-            [[sp.Button('Editar config PSO', key='pso-EDITAR_CONFIG-',
-                        size=(22, 1))]],
-            key='pso-PIN_EDITAR-', visible=mostrar_editar_config, pad=(0, 0),
-        ),
-         sp.Column(
-            [[sp.Button('Reentrenar con estos datos',
-                        key='pso-REENTRENAR-', size=(22, 1),
-                        tooltip='Cargar parámetros del modelo en el tab RNA')]],
-            key='pso-PIN_REENTRENAR-', visible=mostrar_reentrenar, pad=(0, 0),
-        )],
-
-        [sp.Multiline(
-            size=(60, 3), key='pso-INFO_RNA-', disabled=True,
-            autoscroll=True, font=("Arial", 10),
-            expand_x=True,
-            default_text=rna_info,
-        )],
+        [sp.Column([[sp.Button('Editar config PSO', key='pso-EDITAR_CONFIG-', size=(22, 1))]],
+                   key='pso-PIN_EDITAR-', visible=mostrar_editar_config, pad=(0, 0)),
+         sp.Column([[sp.Button('Reentrenar con estos datos', key='pso-REENTRENAR-', size=(22, 1))]],
+                   key='pso-PIN_REENTRENAR-', visible=mostrar_reentrenar, pad=(0, 0))],
+        [sp.Multiline(size=(60, 3), key='pso-INFO_RNA-', disabled=True,
+                      autoscroll=True, font=("Arial", 10), expand_x=True, default_text=rna_info)],
     ]
-    frame_0 = sp.Frame(
-        'Importación de RNA (opcional)', importacion,
-        key='pso-FRAME-0-', visible=True,
-        font=("Arial", 12, "bold"),
-        expand_x=True,
-    )
+    frame_rna = sp.pin(sp.Frame('Importación de RNA', importacion,
+                         key='pso-FRAME-RNA-', visible=False, 
+                         font=("Arial", 12, "bold"), expand_x=True))
 
     # ------------------------------------------------------------------
     # Sección 1: Controles (siempre visible)
@@ -113,7 +117,7 @@ def layout_pso(nv, defaults=None, rna_info=None, mostrar_editar_config=False, mo
     # ------------------------------------------------------------------
     botones_accion = [
         sp.Button('Iniciar PSO',         size=(12, 1), key='pso-INI-'),
-        sp.Button('Importar Datos',      size=(12, 1), key='pso-IMPORTAR-'),
+        sp.Button('Importar Parámetros', size=(15, 1), key='pso-IMPORTAR-'),
         sp.Button('Controles Avanzados', size=(15, 1), key='pso-CONTROLES-'),
         sp.Button('Limpiar Datos',       size=(12, 1), key='pso-LIMPIAR-'),
     ]
@@ -137,43 +141,48 @@ def layout_pso(nv, defaults=None, rna_info=None, mostrar_editar_config=False, mo
         expand_x=True,
     )
 
-    # ------------------------------------------------------------------
+        # ------------------------------------------------------------------
     # Sección 2: Límites de variables (columna derecha)
     # ------------------------------------------------------------------
     limites_layout = []
     if nv > 0:
-        limites_layout.append([sp.Text("Límites de las variables",
-                                       font=("Arial", 14, "bold"))])
+        limites_layout.append([sp.Text("Límites de las variables", font=("Arial", 14, "bold"))])
         for i in range(nv):
             key_min = f'pso-MIN-{i}-'
             key_max = f'pso-MAX-{i}-'
             limites_layout.append([
                 sp.Text(f"X_{i+1}", size=(6, 1), font=("Arial", 12)),
                 sp.Text("Inf", size=(4, 1), font=("Arial", 12)),
-                sp.Input(key=key_min, size=(8, 1), font=("Arial", 12),
-                         default_text=defaults.get(key_min, '')),
+                sp.Input(key=key_min, size=(8, 1), font=("Arial", 12), default_text=defaults.get(key_min, '')),
                 sp.Text("Sup", size=(4, 1), font=("Arial", 12)),
-                sp.Input(key=key_max, size=(8, 1), font=("Arial", 12),
-                         default_text=defaults.get(key_max, '')),
+                sp.Input(key=key_max, size=(8, 1), font=("Arial", 12), default_text=defaults.get(key_max, '')),
             ])
-    col_limites = sp.Column(limites_layout, scrollable=True,
-                            vertical_scroll_only=True,
-                            size=(600, 500), key='pso-LIMITES-', visible=True)
-    frame_2 = sp.Frame('Límites de las variables', [[col_limites]],
-                       font=("Arial", 12, "bold"),
-                       size=(400, 500), expand_x=True, expand_y=True)
-
+            
+    # Quitamos size=(600, 500) y dejamos que expand_y haga el trabajo
+    col_limites = sp.Column(limites_layout, scrollable=True, vertical_scroll_only=True,
+                            key='pso-LIMITES-', visible=True, expand_y=True)
     
-    col_izq = sp.Column([
-        [frame_0],
+    # Quitamos size=(400, 500)
+    frame_2 = sp.Frame('Límites de las variables', [[col_limites]],
+                       font=("Arial", 12, "bold"), expand_x=True, expand_y=True)
+    
+    contenido_izq = [
+        [frame_switch],
+        [frame_datos],
+        [frame_rna],
         [frame_1],
-        [sp.Column([botones_accion], expand_x=True)],
+        [sp.Column([botones_accion], expand_x=True, pad=(0, 10))],
         [frame_prog],
-    ], vertical_alignment='top', expand_x=True)
+    ]
+    
+    col_izq = sp.Column(
+        contenido_izq, 
+        vertical_alignment='top', 
+        expand_x=True,
+        expand_y=True
+    )
 
-    col_der = sp.Column([
-        [frame_2],
-    ], vertical_alignment='top', expand_x=True)
+    col_der = sp.Column([[frame_2]], vertical_alignment='top', expand_x=True, expand_y=True)
 
     botones_inferiores = [
         # Lado Izquierdo: Acciones de salida
