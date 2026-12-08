@@ -79,7 +79,7 @@ def abrir_dialogo_datos():
 
     d = X.shape[1]
 
-    # ---- Etapa 3: expresión del modelo y nº de parámetros ----
+        # ---- Etapa 3: expresión del modelo y nº de parámetros ----
     layout_expr = [
         [sp.Text('Expresión del modelo', font=('Arial', 12, 'bold'))],
         [sp.Text(f'Datos: x1..x{d}. Parámetros optimizables: t1..tp.')],
@@ -87,24 +87,80 @@ def abrir_dialogo_datos():
         [sp.Input(key='-EXPR-', size=(50, 1), default_text='')],
         [sp.Text('Nº de parámetros (p):', size=(18, 1)),
          sp.Input(key='-P-', size=(8, 1), default_text='3')],
+        [sp.Button('🔍 Descubrir ecuación con PySR', key='-PYSR-', button_color=('white', '#8A2BE2'))],
         [sp.Button('Siguiente', key='-OK2-'), sp.Button('Cancelar')],
     ]
     w = sp.Window('Modo 1 — Modelo', layout_expr, modal=True, finalize=True)
-    ev, vals = w.read()
-    w.close()
-    if ev in (sp.WIN_CLOSED, 'Cancelar'):
+    
+    # Inicializamos las variables por seguridad
+    expr = ""
+    p = 0
+    
+    while True:
+        ev, vals = w.read()
+        if ev in (sp.WIN_CLOSED, 'Cancelar'):
+            w.close()
+            return None
+        if ev == '-OK2-':
+            expr = (vals.get('-EXPR-') or '').strip()
+            p_str = (vals.get('-P-') or '').strip()
+            w.close()
+            break
+        if ev == '-PYSR-':
+            w['-PYSR-'].update('Descubriendo... (puede tardar)', disabled=True)
+            w.refresh()
+            try:
+                from PSO_MV.descubridor_pysr import descubrir_ecuacion
+                from PSO_MV.modelo_parametrico import parametrizar_ecuacion
+                
+                resultados = descubrir_ecuacion(X, y, timeout_seg=30)
+                
+                layout_res = [
+                    [sp.Text('Seleccione la ecuación a utilizar:')],
+                    [sp.Table(values=[[r['ecuacion'], f"{r['error']:.4f}", r['complejidad']] for r in resultados],
+                              headings=['Ecuación', 'Pérdida (relativa)', 'Complejidad'],
+                              key='-TABLA_PYSR-', select_mode=sp.TABLE_SELECT_MODE_BROWSE,
+                              num_rows=min(5, len(resultados)), col_widths=[40, 12, 12],
+                              enable_events=True)],
+                    [sp.Button('Usar esta ecuación', key='-USAR-'), sp.Button('Cancelar')]
+                ]
+                w_res = sp.Window('Resultados PySR', layout_res, modal=True)
+                
+                while True:
+                    ev_res, vals_res = w_res.read()
+                    if ev_res in (sp.WIN_CLOSED, 'Cancelar'):
+                        break
+                    if ev_res == '-USAR-':
+                        seleccion = vals_res['-TABLA_PYSR-']
+                        if seleccion:
+                            ec_sel = resultados[seleccion[0]]['ecuacion']
+                            expr_param, p_param = parametrizar_ecuacion(ec_sel)
+                            
+                            w['-EXPR-'].update(expr_param)
+                            w['-P-'].update(str(p_param))
+                            sp.popup_ok(f'PySR encontró:\n{ec_sel}\n\nParametrizada como:\n{expr_param}\n\nSe requieren {p_param} parámetros.')
+                            break
+                w_res.close()
+            except Exception as exc:
+                sp.popup_error(f'Error en PySR:\n{exc}')
+            finally:
+                w['-PYSR-'].update('🔍 Descubrir ecuación con PySR', disabled=False)
+                w.refresh()
+                
+    # Validaciones de seguridad después de cerrar la ventana
+    if not expr:
+        sp.popup_error('La expresión del modelo no puede estar vacía.')
         return None
-
-    expr = (vals['-EXPR-'] or '').strip()
+        
     try:
-        p = int(vals['-P-'])
+        p = int(p_str)
         if p < 1:
             raise ValueError
     except ValueError:
         sp.popup_error('El nº de parámetros debe ser un entero >= 1.')
         return None
 
-    # Validar parseando en seco (sin límites aún)
+    # Validar que la expresión se pueda parsear (sin límites aún)
     try:
         crear_modelo_parametrico(expr, n_params=p, n_datos=d)
     except Exception as exc:
@@ -121,6 +177,7 @@ def abrir_dialogo_datos():
             sp.Text('sup', size=(4, 1)),
             sp.Input(key=f'-LS-{i}-', size=(10, 1), default_text='10'),
         ])
+
     layout_lim = (
         [[sp.Text(f'Límites de búsqueda para los {p} parámetros',
                   font=('Arial', 12, 'bold'))]]

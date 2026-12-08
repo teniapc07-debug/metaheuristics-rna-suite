@@ -30,12 +30,21 @@ def layout_resultados(historial_visible=False):
         expand_x=True, expand_y=True,
     )
 
+    frame_ecuacion = sg.Frame('Ecuación Descubierta y Optimizada', [
+        [sg.Multiline(size=(80, 3), key='res-ECUACION-', disabled=True, 
+                      font=('Consolas', 11), background_color='#2b2b2b', text_color='#a9b7c6')],
+        [sg.Button('Copiar al portapapeles', key='res-COPIAR_EQ-')]
+    ], font=("Arial", 12, "bold"), expand_x=True)
+
     col_izq = sg.Column(
         [[frame_out]],
         expand_x=True, expand_y=True, vertical_alignment='top',
     )
     col_der = sg.Column(
-        [[frame_graf]],
+        [
+            [frame_graf],
+            [frame_ecuacion],
+        ],
         expand_x=True, expand_y=True, vertical_alignment='top',
     )
 

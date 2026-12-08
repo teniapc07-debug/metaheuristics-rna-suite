@@ -5,11 +5,6 @@ Parser de modelos paramétricos para el Modo 1 (PSO sobre datos).
 Convención de nombres:
   - t1, t2, ..., tp   → parámetros optimizables (el PSO los mueve)
   - x1, x2, ..., xd   → variables independientes de los datos (fijas)
-
-Ejemplo:
-    expr = "t1 * sin(t2 * x1) + t3"
-    modelo = crear_modelo_parametrico(expr, n_params=3, n_datos=1)
-    y_hat = modelo(X, theta)   # X: (N,1), theta: (3,)  ->  (N,)
 """
 import ast
 import numpy as np
@@ -143,3 +138,42 @@ def crear_modelo_parametrico(expr, n_params, n_datos):
     modelo.n_datos = n_datos
     modelo.expr = expr
     return modelo
+
+import re
+
+def parametrizar_ecuacion(expr_pysr):
+    """
+    Traduce la ecuación de PySR (x0, x1, ^, flotantes) al formato de la suite
+    (x1, x2, **, t1, t2...).
+    """
+    # 1. Traducir índices: x0 -> x1, x1 -> x2, x2 -> x3...
+    def repl_x(match):
+        return f"x{int(match.group(1)) + 1}"
+    expr = re.sub(r'\bx(\d+)\b', repl_x, expr_pysr)
+
+    # 2. Traducir el operador de potencia de PySR (^) a Python (**)
+    expr = expr.replace('^', '**')
+
+    # 3. Reemplazar números flotantes (ej. 2.134) por variables (t1, t2...)
+    # Usamos \b para evitar reemplazar números dentro de otros (ej. en x1)
+    numeros = re.findall(r'\b\d+\.\d+\b', expr)
+    nueva_expr = expr
+    for i, num in enumerate(numeros):
+        # Reemplaza la primera aparición del número por t1, la segunda por t2...
+        nueva_expr = nueva_expr.replace(num, f't{i+1}', 1)
+        
+    return nueva_expr, len(numeros)
+
+def generar_ecuacion_final(expr, theta, precision=4):
+    """
+    Sustituye t1, t2, ... en la expresión por los valores óptimos de theta.
+    Ejemplo: 't1 * x1 + t2' con theta=[2.5, 3.0] -> '2.5000 * x1 + 3.0000'
+    """
+    nueva_expr = expr
+    # Iteramos en orden inverso (t2 antes que t1) para evitar conflictos con t10, t11, etc.
+    for i in sorted(range(len(theta)), key=lambda x: -x):
+        val = round(float(theta[i]), precision)
+        # Usamos regex con \b (word boundary) para no reemplazar t1 dentro de t10
+        nueva_expr = re.sub(rf'\bt{i+1}\b', f'{val}', nueva_expr)
+    
+    return nueva_expr
