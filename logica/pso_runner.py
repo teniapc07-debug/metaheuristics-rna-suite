@@ -621,15 +621,14 @@ def _ejecutar_pso(values, window):
         c2  = float(estado.defaults.get('pso-C2-', '1.5'))
         rondas_parada = int(estado.defaults.get('pso-RONDAS-', '10'))
         tolerancia    = float(estado.defaults.get('pso-TOL-', '1e-6'))
-        reduccion_w   = bool(estado.defaults.get('pso-RED_W-',
-                                                 values['pso-D_W-']))
     except (ValueError, TypeError) as exc:
         sp.popup_error(f"Error en datos o función objetivo:\n{exc}")
         logger.error(f"Error de validación en PSO: {exc}")
         return
 
+    reduccion_w   = bool(estado.defaults.get('pso-RED_W-', values['pso-D_W-']))
     optimizacion = values['pso-OPT-']
-    parada_temprana = bool(estado.defaults.get('pso-P_T-', values['pso-P_T-']))
+    parada_temprana = bool(values.get('pso-P_T-', estado.defaults.get('pso-P_T-', False)))
 
     # --- Preparar UI de progreso ---
     with operacion_log('pso') as ruta_log:

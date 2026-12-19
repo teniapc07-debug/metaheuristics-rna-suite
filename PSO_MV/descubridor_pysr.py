@@ -30,14 +30,14 @@ def descubrir_ecuacion(X, y, timeout_seg=60):
     
     # --- 2. Configuración de PySR ---
     modelo = PySRRegressor(
-        niterations=40,
+        niterations=100,
         binary_operators=["+", "-", "*", "/"],
         unary_operators=["sin", "cos", "exp", "log", "sqrt"],
         maxsize=20,
         timeout_in_seconds=timeout_seg,
         progress=False,
         model_selection="best",
-        random_state=42
+        random_state=42,
         output_directory=str(rutas.carpeta_resultados_pso() / "pysr_outputs")
     )
     
