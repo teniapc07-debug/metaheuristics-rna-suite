@@ -1,23 +1,58 @@
 # estado.py
+class SalidaCompartida:
+    """Buffer de texto único para el panel de salida (res-OUTPUT-).
+
+    Lo comparten `OutputGUI` (stdout/stderr) y el `GUIHandler` del
+    logging. Si cada uno mantuviera su propio buffer, cada `update()`
+    reemplazaría todo el contenido del Multiline y se perderían
+    mutuamente las líneas del otro.
+    """
+    def __init__(self):
+        self.window = None
+        self.key = None
+        self.texto = ''
+
+    def fijar_ventana(self, window, key):
+        self.window = window
+        self.key = key
+        self._volcar()
+
+    def escribir(self, mensaje):
+        if not mensaje:
+            return
+        self.texto += mensaje
+        self._volcar()
+
+    def limpiar(self):
+        self.texto = ''
+        self._volcar()
+
+    def _volcar(self):
+        if self.window is None or self.key is None:
+            return
+        try:
+            self.window[self.key].update(self.texto)
+        except Exception:
+            pass
+
+
+salida = SalidaCompartida()
+
+
 class OutputGUI:
-    """Redirige stdout/stderr a un Multiline de PySimpleGUI."""
+    """Redirige stdout/stderr al panel de salida compartido."""
     def __init__(self, window, key, stream=None):
         self.window = window
         self.key = key
         self.stream = stream
-        self.buffer = ''
+        salida.fijar_ventana(window, key)
 
     def write(self, message):
         if not message:
             return
         if self.stream is not None:
             self.stream.write(message)
-        try:
-            self.buffer += message.replace('\r\n', '\n')
-            self.window[self.key].update(self.buffer)
-        except Exception:
-            if self.stream is not None:
-                self.stream.write(f"[ERROR_OUTPUT_GUI] {message}")
+        salida.escribir(message.replace('\r\n', '\n'))
 
     def flush(self):
         if self.stream is not None:
@@ -36,14 +71,13 @@ class Estado:
             'pso-NP-':             '',
             'pso-NI-':             '',
             'pso-FUNCION-':        '',
-            'pso-D_W-':            False,
+            'pso-D_W-':            True,
             'pso-HIST-':           False,
             'pso-P_T-':            False,
             'pso-W_I-':            '0.9',
             'pso-W_F-':            '0.4',
             'pso-C1-':             '1.5',
             'pso-C2-':             '1.5',
-            'pso-RED_W-':          True,
             'pso-RONDAS-':         '10',
             'pso-TOL-':            '1e-6',
         }
@@ -66,6 +100,7 @@ class Estado:
 
         # --- Resultados (figura persistente) ---
         self.ultima_figura = None
+        self.ultima_figura_rna = None
         self.ultimo_dtframe = None
         self.historial_visible = False
 

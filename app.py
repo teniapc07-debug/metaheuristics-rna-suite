@@ -39,6 +39,39 @@ except ImportError as _exc:
 
 sg.theme('DarkGrey5')
 
+_ORDEN_TABS = ['masa-TAB-', 'rna-TAB-', 'pso-TAB-', 'res-TAB-']
+
+
+def _restaurar_tab(window):
+    """Vuelve a seleccionar la pestaña activa tras reconstruir la ventana.
+
+    Sin esto, cada REBUILD enviaba al usuario a la primera pestaña
+    (MASA) perdiendo el contexto en el que estaba trabajando.
+    """
+    try:
+        idx = _ORDEN_TABS.index(estado.tab_actual)
+        window['-TABS-'].Widget.select(idx)
+    except Exception:
+        pass
+
+
+def _reconstruir(window):
+    """Cierra y reconstruye la ventana conservando el contexto."""
+    window.close()
+    nueva = _build_window()
+    sys.stdout = OutputGUI(nueva, 'res-OUTPUT-', sys.__stdout__)
+    sys.stderr = OutputGUI(nueva, 'res-OUTPUT-', sys.__stderr__)
+    configurar_logging(nueva, 'res-OUTPUT-')
+    # Repoblar el ComboBox de modelos (la ventana nueva sale vacía)
+    try:
+        pso_runner.refrescar_lista_modelos(nueva)
+    except Exception as exc:
+        print(f"[ERROR] No se pudo refrescar la lista de modelos: {exc}")
+    pso_runner.redibujar_resultados(nueva)
+    if estado.historial_visible:
+        pso_runner.refrescar_tabla_historial(nueva)
+    return nueva
+
 
 def _build_window():
     tab_masa = sg.Tab('Generador MASA (Aumento)', 
@@ -59,6 +92,9 @@ def _build_window():
             mostrar_reentrenar=estado.modelo_con_origen is not None,
             datos_info=estado.datos_info_texto,
             mostrar_quitar_datos=estado.funcion_objetivo_datos is not None,
+            origen=('datos' if estado.funcion_objetivo_datos is not None
+                    else ('rna' if estado.funcion_objetivo_rna is not None
+                          else 'simb')),
         ),
         key='pso-TAB-', expand_x=True, expand_y=True,
     )
@@ -74,6 +110,7 @@ def _build_window():
     w = sg.Window('Suite PSO + RNA', [[tabs]],
                   resizable=True, finalize=True) 
     w.maximize()
+    _restaurar_tab(w)
     return w
 
 def main():
@@ -96,17 +133,16 @@ def main():
         if event in (sg.WIN_CLOSED, 'pso-CERRAR-', 'rna-SALIR-', '-MASA_SALIR-'):
             break
 
-        if event == "-MASA_GO_RNA-" or event == "-RNA_GO_PSO-" or event == "-PSO_GO_RES-":
+        if event == "-RNA_GO_PSO-" or event == "-PSO_GO_RES-":
             try:
-                # MASA (0) -> RNA (1)
-                if event == "-MASA_GO_RNA-":
-                    window['-TABS-'].Widget.select(1) 
                 # RNA (1) -> PSO (2)
-                elif event == "-RNA_GO_PSO-":
+                if event == "-RNA_GO_PSO-":
                     window['-TABS-'].Widget.select(2)
+                    estado.tab_actual = 'pso-TAB-'
                 # PSO (2) -> RESULTADOS (3)
                 elif event == "-PSO_GO_RES-":
                     window['-TABS-'].Widget.select(3)
+                    estado.tab_actual = 'res-TAB-'
             except Exception as e:
                 print(f"Error al cambiar de pestaña: {e}")
             continue
@@ -114,6 +150,7 @@ def main():
         if event == "-MASA_GO_PSO-":
             try:
                 window['-TABS-'].Widget.select(2)
+                estado.tab_actual = 'pso-TAB-'
             except Exception as e:
                 print(f"Error al cambiar de pestaña: {e}")
             continue
@@ -159,25 +196,12 @@ def main():
                 resultado = rna_runner.handle(event, values, window)
 
         if resultado == 'REBUILD':
-            window.close()
-            window = _build_window()
-            sys.stdout = OutputGUI(window, 'res-OUTPUT-', sys.__stdout__)
-            sys.stderr = OutputGUI(window, 'res-OUTPUT-', sys.__stderr__)
-            configurar_logging(window, 'res-OUTPUT-')
-            pso_runner.redibujar_resultados(window)
-            if estado.historial_visible:
-                pso_runner.refrescar_tabla_historial(window)
+            window = _reconstruir(window)
 
         elif resultado == 'IR_A_RNA':
             # Reconstruir la ventana y cambiar al tab RNA
-            window.close()
-            window = _build_window()
-            sys.stdout = OutputGUI(window, 'res-OUTPUT-', sys.__stdout__)
-            sys.stderr = OutputGUI(window, 'res-OUTPUT-', sys.__stderr__)
-            configurar_logging(window, 'res-OUTPUT-')
-            pso_runner.redibujar_resultados(window)
-            if estado.historial_visible:
-                pso_runner.refrescar_tabla_historial(window)
+            window = _reconstruir(window)
+            estado.tab_actual = 'rna-TAB-'
             try:
                 window['-TABS-'].Widget.select(1)
             except Exception as exc:

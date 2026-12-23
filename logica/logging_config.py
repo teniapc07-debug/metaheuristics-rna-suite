@@ -23,8 +23,8 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-
 from logica.rutas import carpeta_logs
+from estado import salida
 ARCHIVO_CONFIG = Path('logging_config.json')
 
 CARPETA_LOGS = None
@@ -86,22 +86,23 @@ def _nivel(nombre, por_defecto):
 class GUIHandler(logging.Handler):
     """Handler que escribe al multiline de PySimpleGUI.
 
-    Acumula los mensajes en un buffer y actualiza el widget con el
-    contenido completo en cada emisión, igual que ``OutputGUI``.
+    Escribe sobre el buffer compartido (`estado.salida`) junto con
+    `OutputGUI`, de modo que los mensajes de logging y los `print()`
+    se intercalan en vez de pisarse mutuamente.
     """
 
     def __init__(self, window, key):
         super().__init__()
         self.window = window
         self.key = key
-        self.buffer = ''
 
     def emit(self, record):
         try:
-            self.buffer += self.format(record) + '\n'
-            self.window[self.key].update(self.buffer)
+            if self.window is None:
+                return
+            salida.fijar_ventana(self.window, self.key)
+            salida.escribir(self.format(record) + '\n')
         except Exception:
-            # Nunca propagar errores desde el handler: bloquearía la app.
             pass
 
 
@@ -141,6 +142,7 @@ def configurar_logging(window=None, output_key=None):
         handler.setFormatter(logging.Formatter('%(message)s'))
         _logger_raiz.addHandler(handler)
         _gui_handler = handler
+        salida.fijar_ventana(window, output_key)
 
     # Silenciar TensorFlow (a nivel de proceso)
     os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')

@@ -36,8 +36,12 @@ def manejar_eventos_masa(event, values, window):
             nulos = df.isnull().sum().sum()
             window["-MASA_STAT_QUALITY-"].update(f"{nulos} nulos")
             
-            # Actualizar Tabla y Encabezados
-            window["-MASA_TABLE-"].update(values=df.head(5).values.tolist())
+            prev = df.head(5).astype(object)
+            filas = []
+            for fila in prev.itertuples(index=False, name=None):
+                celdas = ['' if pd.isna(c) else str(c) for c in fila][:10]
+                filas.append(celdas + [''] * (10 - len(celdas)))
+            window["-MASA_TABLE-"].update(values=filas)
             headers_text = "  |  ".join([f"{col}" for col in df.columns])
             window["-MASA_HEADERS-"].update(headers_text)
             
@@ -89,10 +93,11 @@ def manejar_eventos_masa(event, values, window):
                     "(Esto podría causar sobreajuste).",
                     title="Advertencia Metodológica"
                 )
-                if respuesta == "No":
+                if respuesta != "Yes":
                     return True 
             
-            window['-TABS-'].Widget.select(1) 
+            window['-TABS-'].Widget.select(1)
+            estado.tab_actual = 'rna-TAB-'
             
         except Exception as e:
             sg.popup_error(f"Error al verificar el archivo: {e}")

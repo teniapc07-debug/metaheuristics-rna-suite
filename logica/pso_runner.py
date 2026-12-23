@@ -22,6 +22,20 @@ from estado import estado
 
 logger = logging.getLogger(__name__)
 
+
+def _cerrar_figura_anterior():
+    """
+    Cierra la figura anterior para no acumular figuras de matplotlib.
+    Esto es importante para liberar memoria y evitar que se acumulen figuras.
+    """
+    vieja = estado.ultima_figura
+    if vieja is None:
+        return
+    try:
+        plt.close(vieja)
+    except Exception:
+        pass
+
 # ---------------------------------------------------------------
 # Gráfica
 # ---------------------------------------------------------------
@@ -58,6 +72,7 @@ def actualizar_grafica(window, dtframe):
                    if col_iter is not None
                    else np.arange(1, len(valores) + 1))
 
+    _cerrar_figura_anterior()
     fig, ax = plt.subplots(figsize=(6, 4.5), dpi=100)
     ax.plot(iteraciones, valores, marker='o', linestyle='-', color='b')
     ax.set_title('Evolución del mejor valor del enjambre')
@@ -87,6 +102,7 @@ def actualizar_grafica_datos(window, dtframe, verificacion=None):
     valores = dtframe[col_valor].to_numpy(dtype=float)
     iteraciones = np.arange(1, len(valores) + 1)
 
+    _cerrar_figura_anterior()
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5), dpi=100)
 
     # --- izquierda: convergencia ---
@@ -141,6 +157,22 @@ def _guardar_defaults(values):
         if k.startswith('pso-'):
             estado.defaults[k] = v
 
+
+def _seleccionar_origen(window, origen):
+    """Sincroniza radio + frames + campo de función con el origen activo.
+
+    Evita la inconsistencia entre el radio seleccionado, la visibilidad
+    de los frames y el estado habilitado del campo "Función objetivo".
+    ``origen``: 'datos' | 'rna' | 'simb'.
+    """
+    radios = {'datos': 'pso-SWITCH_DATOS-',
+              'rna': 'pso-SWITCH_RNA-',
+              'simb': 'pso-SWITCH_SIMB-'}
+    window[radios[origen]].update(value=True)
+    window['pso-FRAME-DATOS-'].update(visible=origen == 'datos')
+    window['pso-FRAME-RNA-'].update(visible=origen == 'rna')
+    window['pso-FUNCION-'].update(disabled=origen != 'simb')
+
 def handle(event, values, window):
     if event in ('pso-SWITCH_DATOS-', 'pso-SWITCH_RNA-', 'pso-SWITCH_SIMB-'):
         if values['pso-SWITCH_DATOS-']:
@@ -158,6 +190,7 @@ def handle(event, values, window):
         return None
 
     if event == 'pso-REENTRENAR-':
+        _guardar_defaults(values)
         return _preparar_reentrenamiento(window)
     
     if event == 'res-HISTTOGGLE-':
@@ -187,6 +220,7 @@ def handle(event, values, window):
         return None
 
     if event == 'pso-EDITAR_CONFIG-':
+        _guardar_defaults(values)
         return _dialogo_editar_config()
 
     # --- Actualizar NV ---
@@ -219,6 +253,7 @@ def handle(event, values, window):
 
     # --- Cargar modelo RNA ---
     if event == 'pso-CARGAR_RNA-':
+        _guardar_defaults(values)
         # Prioridad: ComboBox > campo oculto de FolderBrowse
         valor_combo = values.get('pso-MODELO_COMBO-', '').strip()
         estado.modelo_combo_actual = valor_combo
@@ -232,7 +267,7 @@ def handle(event, values, window):
                            'con "Examinar…".')
             return None
         try:
-            f_pred, nv_rna, lim_inf, lim_sup, origen = \
+            f_pred, f_lote, nv_rna, lim_inf, lim_sup, origen = \
                 Hibrido.cargar_funcion_prediccion(ruta)
         except Exception as exc:
             sp.popup_error(f'Error al cargar el modelo RNA:\n{exc}')
@@ -256,7 +291,7 @@ def handle(event, values, window):
                 'pso-NP-': 'NP', 'pso-NI-': 'NI', 'pso-OPT-': 'OPT',
                 'pso-W_I-': 'W_I', 'pso-W_F-': 'W_F', 'pso-C1-': 'C1',
                 'pso-C2-': 'C2', 'pso-RONDAS-': 'RONDAS', 'pso-TOL-': 'TOL',
-                'pso-RED_W-': 'RED_W', 'pso-P_T-': 'P_T',
+                'pso-D_W-': 'RED_W', 'pso-P_T-': 'P_T',
             }
             for k_gui, k_cfg in mapping.items():
                 if k_cfg in pso_cfg:
@@ -306,6 +341,7 @@ def handle(event, values, window):
         window['pso-ESTADO-'].update('Modelo RNA listo. Pulsa "Iniciar PSO".')
         window['pso-PROGRESO-'].update(current_count=0, max=1)
         window['pso-PORCENTAJE-'].update('0%')
+        _seleccionar_origen(window, 'rna')
         return 'REBUILD'
 
     # --- Quitar modelo RNA ---
@@ -313,16 +349,21 @@ def handle(event, values, window):
         estado.funcion_objetivo_rna = None
         estado.ruta_rna = None
         estado.modelo_con_origen = None
+        estado.modelo_combo_actual = ''
         texto = 'No hay modelo RNA cargado. Se usará la función simbólica.'
         estado.rna_info_texto = texto
         window['pso-INFO_RNA-'].update(texto)
         window['pso-PIN_EDITAR-'].update(visible=False)
         window['pso-PIN_REENTRENAR-'].update(visible=False)
+        if values.get('pso-SWITCH_RNA-', False):
+            _seleccionar_origen(
+                window, 'datos' if estado.funcion_objetivo_datos else 'simb')
         logger.info("Modelo RNA descargado")
         return None
 
     # --- Importar CSV de parámetros ---
     if event == 'pso-IMPORTAR-':
+        _guardar_defaults(values)
         _importar_csv_params()
         return 'REBUILD'
 
@@ -348,6 +389,7 @@ def handle(event, values, window):
         return None
 
     if event == 'pso-CARGAR_DATOS-':
+        _guardar_defaults(values)
         from logica.dialogo_datos import abrir_dialogo_datos
         res = abrir_dialogo_datos()
         if res is None:
@@ -362,6 +404,7 @@ def handle(event, values, window):
         window['pso-INFO_DATOS-'].update(estado.datos_info_texto)
         window['pso-PIN_QUITAR_DATOS-'].update(visible=True)
         window['pso-ESTADO-'].update('Datos listos. Pulsa "Iniciar PSO".')
+        _seleccionar_origen(window, 'datos')
         return 'REBUILD'
 
     if event == 'pso-QUITAR_DATOS-':
@@ -375,14 +418,11 @@ def handle(event, values, window):
             'Se usará la función simbólica o el modelo RNA.')
         window['pso-INFO_DATOS-'].update(estado.datos_info_texto)
         window['pso-PIN_QUITAR_DATOS-'].update(visible=False)
+        if values.get('pso-SWITCH_DATOS-', False):
+            _seleccionar_origen(
+                window, 'rna' if estado.funcion_objetivo_rna else 'simb')
         logger.info("Datos descargados")
         return None
-        
-    if values['pso-HIST-']:
-        if estado.funcion_objetivo_datos is not None:
-            actualizar_grafica_datos(window, enj.dtframe, verificacion)
-        else:
-            actualizar_grafica(window, enj.dtframe)
 
     if event == 'res-COPIAR_EQ-':
         ecuacion = values.get('res-ECUACION-', '')
@@ -568,13 +608,15 @@ def _limpiar():
     estado.nv = 0
     estado.funcion_objetivo_rna = None
     estado.ruta_rna = None
+    estado.modelo_con_origen = None
+    estado.modelo_combo_actual = ''
     estado.rna_info_texto = 'No hay modelo RNA cargado. Se usará la función simbólica.'
     estado.defaults = {
         'pso-MODO_BASICO-': True, 'pso-MODO_IMPORTADO-': False,
         'pso-OPT-': 'Minimización', 'pso-NP-': '', 'pso-NI-': '',
-        'pso-FUNCION-': '', 'pso-D_W-': False, 'pso-HIST-': False,
+        'pso-FUNCION-': '', 'pso-D_W-': True, 'pso-HIST-': False,
         'pso-P_T-': False, 'pso-W_I-': '0.9', 'pso-W_F-': '0.4',
-        'pso-C1-': '1.5', 'pso-C2-': '1.5', 'pso-RED_W-': True,
+        'pso-C1-': '1.5', 'pso-C2-': '1.5',
         'pso-RONDAS-': '10', 'pso-TOL-': '1e-6',
     }
     estado.funcion_objetivo_datos = None
@@ -621,15 +663,16 @@ def _ejecutar_pso(values, window):
         c2  = float(estado.defaults.get('pso-C2-', '1.5'))
         rondas_parada = int(estado.defaults.get('pso-RONDAS-', '10'))
         tolerancia    = float(estado.defaults.get('pso-TOL-', '1e-6'))
-        reduccion_w   = bool(estado.defaults.get('pso-RED_W-',
-                                                 values['pso-D_W-']))
+        reduccion_w   = bool(values.get('pso-D_W-',
+                                        estado.defaults.get('pso-D_W-', True)))
     except (ValueError, TypeError) as exc:
         sp.popup_error(f"Error en datos o función objetivo:\n{exc}")
         logger.error(f"Error de validación en PSO: {exc}")
         return
 
     optimizacion = values['pso-OPT-']
-    parada_temprana = bool(estado.defaults.get('pso-P_T-', values['pso-P_T-']))
+    parada_temprana = bool(values.get('pso-P_T-',
+                                      estado.defaults.get('pso-P_T-', False)))
 
     # --- Preparar UI de progreso ---
     with operacion_log('pso') as ruta_log:
@@ -956,7 +999,7 @@ def _dialogo_editar_config():
         'pso-C2-':     str(nuevo['C2']),
         'pso-RONDAS-': str(nuevo['RONDAS']),
         'pso-TOL-':    str(nuevo['TOL']),
-        'pso-RED_W-':  nuevo['RED_W'],
+        'pso-D_W-':    nuevo['RED_W'],
         'pso-P_T-':    nuevo['P_T'],
     })
 
@@ -1053,9 +1096,9 @@ def exportar_historial_tabla():
             'mejor_valor': e.get('mejor_valor', ''),
             'iteracion_optimo': e.get('iteracion_optimo', ''),
             'tiempo_seg': e.get('tiempo_seg', ''),
-            'f_hat': e.get('verificacion', {}).get('f_hat', ''),
-            'f_real': e.get('verificacion', {}).get('f_real', ''),
-            'aceptable': e.get('verificacion', {}).get('aceptable', ''),
+            'f_hat': (e.get('verificacion') or {}).get('f_hat', ''),
+            'f_real': (e.get('verificacion') or {}).get('f_real', ''),
+            'aceptable': (e.get('verificacion') or {}).get('aceptable', ''),
             'verificacion_tipo': (e.get('verificacion') or {}).get('tipo', ''),
             'r2_train': (e.get('verificacion') or {}).get('r2_train', ''),
             'rmse_train': (e.get('verificacion') or {}).get('rmse_train', ''),
@@ -1118,10 +1161,12 @@ def refrescar_lista_modelos(window):
     estado.modelos_disponibles = modelos
     displays = [m['display'] for m in modelos]
 
-    # Mantener la selección actual si sigue existiendo
-    actual = estado.defaults.get('pso-MODELO_COMBO-', '')
+    actual = (estado.modelo_combo_actual
+              or estado.defaults.get('pso-MODELO_COMBO-', ''))
     try:
-        actual = window['pso-MODELO_COMBO-'].get()
+        valor_widget = window['pso-MODELO_COMBO-'].Widget.get()
+        if valor_widget:
+            actual = valor_widget
     except Exception:
         pass
 

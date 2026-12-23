@@ -103,6 +103,10 @@ class enjambre:
         self.mej_posicion = None
         self.mej_valor = None
 
+        for part in self.particulas:
+            part.mej_valor = None
+            part.mej_posicion = None
+
         for i in range(n_iteraciones):
             if info:
                 logger.info(f"Iteracion: {i+1}/{n_iteraciones}")
@@ -162,6 +166,12 @@ class enjambre:
         )
         for j in range(self.n_variables):
             self.dtframe[f"x{j+1}"] = [pos[j] for pos in self.hist_mejor_posicion]
+
+        self.dtframe["Mejor_Posición"] = [
+            '[' + ', '.join(f'{float(v):.6g}'
+                            for v in np.asarray(pos).ravel()) + ']'
+            for pos in self.hist_mejor_posicion
+        ]
 
         final = tm.time()
         self.iteracion_optimo = i + 1

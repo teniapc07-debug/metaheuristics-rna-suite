@@ -84,6 +84,29 @@ class particula:
             print("")
 
     
+    def _fijar_valor(self, valor, optimizacion):
+        """Fija un valor ya evaluado (p. ej. vía lote) y actualiza el pbest.
+
+        Alternativa a `evaluar_particula` para cuando el valor llega
+        calculado en bloque desde `Enjambre.evaluar_enjambre`.
+        """
+        if optimizacion not in ['Maximización', 'Minimización']:
+            raise Exception('El argumento optimizacion debe ser: maximizar o minimizar')
+
+        self.valor = float(valor)
+
+        if self.mej_valor is None:
+            self.mej_posicion = np.copy(self.posicion)
+            self.mej_valor = self.valor
+        elif optimizacion == 'Minimización':
+            if self.valor < self.mej_valor:
+                self.mej_valor = self.valor
+                self.mej_posicion = np.copy(self.posicion)
+        else:  # Maximización
+            if self.valor > self.mej_valor:
+                self.mej_valor = self.valor
+                self.mej_posicion = np.copy(self.posicion)
+
     def actualizar_componentes(self, gbest_posicion, w=0.9, c1=1.5, c2=1.5, mu=0.5, info=False):
         r1 = np.random.uniform(0, 1, self.n_variables)
         r2 = np.random.uniform(0, 1, self.n_variables)

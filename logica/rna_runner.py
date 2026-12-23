@@ -22,6 +22,12 @@ from estado import estado
 logger = logging.getLogger(__name__)
 
 def _dibujar_perdida(window, historial):
+    # Cerrar la figura anterior para no acumular figuras de matplotlib
+    if getattr(estado, 'ultima_figura_rna', None) is not None:
+        try:
+            plt.close(estado.ultima_figura_rna)
+        except Exception:
+            pass
     fig, eje = plt.subplots(figsize=(6, 4), dpi=100)
     eje.plot(historial['loss'], label='Entrenamiento')
     if 'val_loss' in historial:
@@ -37,11 +43,14 @@ def _dibujar_perdida(window, historial):
     fc = FigureCanvasTkAgg(fig, master=canvas)
     fc.draw()
     fc.get_tk_widget().pack(fill='both', expand=True)
+    estado.ultima_figura_rna = fig
 
 def handle(event, values, window):
     # --- Cambio de modo ---
     if event in ('rna-MODO-SINTETICO-', 'rna-MODO-IMPORTADO-'):
         modo_imp = values['rna-MODO-IMPORTADO-']
+        if not modo_imp:
+            estado.rna_datos_importados = None
         window['rna-FRAME-0-'].update(visible=not modo_imp)
         window['rna-FRAME-4-'].update(visible=modo_imp)
         window['rna-IMPORTAR-'].update(visible=modo_imp)
@@ -109,6 +118,8 @@ def _importar_csv(values, window):
 def _generar_rna(values, window):
     # --- Recolectar entradas de X, y, nv ---
     if not values['rna-MODO-IMPORTADO-']:
+        # Modo sintético: nunca deben arrastrarse datos importados.
+        estado.rna_datos_importados = None
         # ... (tu código actual para modo sintético se queda igual) ...
         try:
             nv = int(values['rna-NV-'])
@@ -160,6 +171,9 @@ def _generar_rna(values, window):
                 'X': X, 'y': y, 'archivo': 'importado', 'columnas_x': col_x
             }
             estado.rna_nv = nv
+            estado.rna_lim_inf_global = X.min(axis=0).tolist()
+            estado.rna_lim_sup_global = X.max(axis=0).tolist()
+            estado.rna_columnas_x_global = list(col_x)
             
         except Exception as exc:
             sg.popup_error(f'Error al procesar las columnas seleccionadas (¿son numéricas?):\n{exc}')
@@ -310,10 +324,14 @@ def _exportar_modelo(values):
     carpeta_elegida = sg.popup_get_folder('Carpeta de exportación del modelo')
     if not carpeta_elegida:
         return
+    c = Path(carpeta_elegida)
+    if (c / 'modelo.keras').exists():
+        if sg.popup_yes_no(
+                f'Ya existe un modelo en:\n{c}\n\n¿Deseas sobrescribirlo?',
+                title='La carpeta ya contiene un modelo') != 'Yes':
+            return
     try:
-        base = rutas.carpeta_exportaciones()
-        c = base / Path(carpeta_elegida).name
-        c.mkdir(parents=True, exist_ok=True)   
+        c.mkdir(parents=True, exist_ok=True)
         estado.rna_modelo.save(c / 'modelo.keras')
         jb.dump(estado.rna_escalador_x, c / 'scaler_x.save')
         jb.dump(estado.rna_escalador_y, c / 'scaler_y.save')
@@ -338,8 +356,9 @@ def _exportar_modelo(values):
             logger.warning("Sin metadatos de origen: el modelo no podrá reentrenarse")
         with open(c / 'config.json', 'w', encoding='utf-8') as f:
             json.dump(cfg, f, indent=2, ensure_ascii=False)
-            estado.ultima_exportacion = str(c)
-            logger.info(f"Exportando modelo RNA a: {c}")
+
+        estado.ultima_exportacion = str(c)
+        logger.info(f"Exportando modelo RNA a: {c}")
 
         sg.popup(f'Modelo exportado en:\n{c}')
     except Exception as exc:

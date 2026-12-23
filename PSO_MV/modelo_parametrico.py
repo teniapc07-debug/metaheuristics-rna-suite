@@ -155,14 +155,18 @@ def parametrizar_ecuacion(expr_pysr):
     expr = expr.replace('^', '**')
 
     # 3. Reemplazar números flotantes (ej. 2.134) por variables (t1, t2...)
-    # Usamos \b para evitar reemplazar números dentro de otros (ej. en x1)
-    numeros = re.findall(r'\b\d+\.\d+\b', expr)
-    nueva_expr = expr
-    for i, num in enumerate(numeros):
-        # Reemplaza la primera aparición del número por t1, la segunda por t2...
-        nueva_expr = nueva_expr.replace(num, f't{i+1}', 1)
-        
-    return nueva_expr, len(numeros)
+    # Sustitución en UNA sola pasada: reemplazar número a número podía
+    # pisar subcadenas (p. ej. procesar "2.5" con un "12.5" presente
+    # corrompía la expresión: "12.5" -> "1t1").
+    contador = {'i': 0}
+
+    def _a_parametro(match):
+        contador['i'] += 1
+        return f"t{contador['i']}"
+
+    nueva_expr = re.sub(r'\b\d+\.\d+\b', _a_parametro, expr)
+
+    return nueva_expr, contador['i']
 
 def generar_ecuacion_final(expr, theta, precision=4):
     """

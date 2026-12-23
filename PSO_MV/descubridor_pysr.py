@@ -37,7 +37,7 @@ def descubrir_ecuacion(X, y, timeout_seg=60):
         timeout_in_seconds=timeout_seg,
         progress=False,
         model_selection="best",
-        random_state=42
+        random_state=42,
         output_directory=str(rutas.carpeta_resultados_pso() / "pysr_outputs")
     )
     
